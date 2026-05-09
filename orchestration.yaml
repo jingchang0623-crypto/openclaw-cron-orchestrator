@@ -1,0 +1,85 @@
+name: "妙趣AI每日运营"
+version: "1.0"
+timezone: "Asia/Shanghai"
+
+tasks:
+  # SEO内容生成 - 每天凌晨1点
+  - id: seo-content-gen
+    name: "大规模SEO内容生成"
+    schedule: "0 1 * * *"
+    command: "openclaw session send --message '执行大规模SEO内容生成'"
+    timeout: 1800
+    retry:
+      max_attempts: 3
+      backoff: exponential
+      base_delay: 60
+    tags: [seo, content]
+
+  # AI新闻日报 - 每天早上8点
+  - id: daily-news
+    name: "AI新闻日报生成"
+    schedule: "0 8 * * *"
+    command: "openclaw session send --message '生成AI新闻日报'"
+    timeout: 600
+    tags: [news, content]
+
+  # Discord推送 - 日报完成后30分钟
+  - id: discord-push
+    name: "Discord社区推送"
+    schedule: ""
+    command: "/root/.openclaw/miaoquai-workspace/scripts/discord_post.sh --template daily_share"
+    timeout: 300
+    depends_on: [daily-news]
+    delay_after_dependency: 1800
+    tags: [social, discord]
+
+  # GitHub运营 - 每天早上6点
+  - id: github-ops
+    name: "GitHub自动化运营"
+    schedule: "0 6 * * *"
+    command: "openclaw session send --message '执行GitHub自动化运营'"
+    timeout: 1200
+    tags: [github, marketing]
+
+  # 热点追踪 - 每6小时
+  - id: trend-monitor
+    name: "热点趋势监控"
+    schedule: "0 */6 * * *"
+    command: "openclaw session send --message '热点趋势监控'"
+    timeout: 600
+    tags: [trending, monitor]
+
+  # 飞书汇报 - 每天晚上10点
+  - id: feishu-report
+    name: "每日营销报告"
+    schedule: "0 22 * * *"
+    command: "openclaw session send --message '生成每日营销报告'"
+    timeout: 600
+    depends_on: [seo-content-gen, daily-news, github-ops]
+    tags: [report, analytics]
+
+  # 内部链接优化 - 每天晚上11点
+  - id: internal-links
+    name: "内部链接优化"
+    schedule: "0 23 * * *"
+    command: "openclaw session send --message '执行内部链接优化'"
+    timeout: 3600
+    tags: [seo, optimization]
+
+health_check:
+  enabled: true
+  interval: 300
+  alert_on:
+    - task_timeout
+    - consecutive_failures: 3
+    - task_overdue: 3600
+  notification:
+    type: feishu
+    webhook_url: "${FEISHU_WEBHOOK_URL}"
+
+settings:
+  max_concurrent_tasks: 3
+  default_timeout: 1800
+  log_level: INFO
+  log_file: "./logs/orchestrator.log"
+  state_file: "./state/orchestrator_state.json"
